@@ -1,0 +1,93 @@
+## **Architecture Questions:**
+
+**Q1:** You have Ollama running on your laptop at `http://localhost:11434`. You want to build a chat application. Draw (on paper or mentally) the components you need and how they connect. What are the pieces?
+**A1:** UI/CLI(for user to ask questions or interact) >> fast_api(parses the user query and sends it to LLM via API hosted on my local host by ollama) >> ollama inference engine running my Qwen model in my local system
+ 
+**Q2:** When you send a message "Hello, what's the weather?", trace the journey of this message:
+- Where does it start?
+- Where does it go?
+- What processes it?
+- How does the response come back?
+**A2:** 
+- Where does it start?  >> CLI/UI
+- Where does it go? >> Fast API >> Ollama Inference Engine or LLM
+- What processes it? Inference Engine or LLM
+- How does the response come back? it comes back to fast api where we parse and provide to the user through CLI/UI
+
+**Q3:** You're chatting with the LLM and have this conversation:
+```
+You: "What's 5 + 5?"
+LLM: "10"
+You: "Double that number"
+LLM: "20"
+```
+How does the LLM "remember" the previous answer? Where is that memory stored?
+**A3:** We can store it in a dictionary as sessions and reference that session for context everytime the users asks something .And this is usually stored in-memory or in-memory databases like redis
+We can save all the session ids of the user as a list of values against the user to show him all his chats whenever he logs in
+---
+
+## **Technical Questions:**
+
+**Q4:** Ollama exposes an HTTP API. Your Python code needs to send messages to it. What are the TWO different ways you could do this in Python? (Hint: we mentioned both)
+**A4:**One is using the requests module and the other is using the python library for ollama
+
+**Q5:** If you write a Python script that runs continuously (like a while loop taking user input), and you send a message to Ollama:
+- Does your script wait for Ollama to respond? 
+- Or does it continue running while Ollama processes?
+- What does this mean for your code structure?
+**A5:**It should wait for the response but if we want to serve multiple users at a faster pace ,since we are only just waiting ,we can use async methods to allocate resources to some other conversation here.
+
+**Q6:** Session management:
+- Alice and Bob both use your application at the same time
+- Alice is talking about cooking recipes
+- Bob is talking about coding
+- How do you keep their conversations separate?
+**A6:**We will generally run things stateless here where we will get all the related content for everycall ,things like the previous conversation information of this session and document information.So they stay seperate by design.
+We can reduce the getting of things if we have more RAM ,we can just cache them in memory but even then they stay by session_id and chat_id for sending context to the LLM and LLM is always stateless because if not there is no point in us fearing of the context size.
+
+---
+
+## **FastAPI-Specific Questions:**
+
+**Q7:** You build a FastAPI server that talks to Ollama. Your friend wants to use it from their laptop. Can they?
+- If yes, what needs to change?
+- If no, why not?
+**A7:** Others cannot access my fastapi server if I am running it in my localhost unless they are in the same network. When we move to cloud we would host this on a remote server which is hosted over the internet and has its own IP and everyone will be able to access it.
+
+**Q8:** FastAPI creates HTTP endpoints (like `/chat`). Who calls these endpoints? The LLM? Your CLI? Ollama? Something else?
+**A8:** My CLI/UI calls them
+
+**Q9:** If you have:
+- Ollama running (Process 1)
+- FastAPI server running (Process 2)
+- Your CLI client (Process 3)
+
+If you kill Process 2 (FastAPI), what happens to your conversation history?
+**A9:** Not sure if I understood this question,can you reframe what these processes are here by example
+---
+
+## **Design Questions:**
+
+**Q10:** You want to add a feature: "Show me our entire conversation". Where should this logic live?
+- In the CLI client?
+- In the FastAPI server?
+- In Ollama?
+- Somewhere else?
+**A10:** In the FastAPI server ,based on the user's session id we can get this information and show him, If we want to just show him the summary, we can get the data from our in-memory database and provide it to the LLM asking it to summarize this which is all done in the FastAPI, then whatever the LLM provides us ,we provide it to the user
+
+**Q11:** Later you'll add RAG (searching documents). When a user asks a question:
+- Should the CLI search the documents?
+- Should FastAPI search the documents?
+- Should you send documents to Ollama?
+Think about where each piece of logic belongs.
+**A11:** The Fast API should run a query over the Vector DB with the user's query and get the related chunks and then post them to the LLM along with the users query in case of a RAG.
+---
+
+## **Practical Thinking:**
+
+**Q12:** You're building this locally first, then moving to GCP cloud. What components will need to change when you move to cloud? What stays the same?
+**A12:** I feel the database and LLM hosting change basically ,rest everything should work the same in cloud .
+
+**Q13:** Right now Ollama and your code are on the same machine. In production, they might be on different machines. Does this change your architecture? How?
+**A13:** I dont think it will change my architecture much because even though they run on the same machine we are looking and considering them as independent services here.
+And that is how we are interacting with them.
